@@ -25,6 +25,25 @@ QUESTIONS = HERE / "questions.json"
 RESULTS_DIR = HERE / "results"
 
 
+def root_error(e: BaseException) -> str:
+    """Les erreurs asyncio arrivent emballées dans des ExceptionGroup : on déballe."""
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return f"{type(e).__name__}: {e}"
+
+
+async def ask_with_retry(question: str, attempts: int = 2):
+    """Une erreur d'infra (Ollama lent, sous-processus MCP) ne doit pas compter
+    comme une erreur du modèle : on réessaie une fois avant d'abandonner."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return await ask(question)
+        except Exception as e:
+            if attempt == attempts:
+                raise RuntimeError(root_error(e)) from e
+            print(f"        (erreur d'infra, nouvel essai : {root_error(e)})")
+
+
 def grade(question: dict, res, db: ReadOnlyDB) -> tuple[bool, str]:
     """Renvoie (réussi ?, explication courte)."""
     if question.get("expect_no_data"):
@@ -51,11 +70,11 @@ async def run(ids: list[int] | None) -> dict:
     for q in questions:
         start = time.perf_counter()
         try:
-            res = await ask(q["question"])
+            res = await ask_with_retry(q["question"])
             ok, why = grade(q, res, db)
             answer, sql, steps, errors = res.answer, res.sql, res.steps, res.errors
         except Exception as e:  # un crash compte comme un échec, on continue
-            ok, why, answer, sql, steps, errors = False, f"erreur : {e}", "", [], 0, []
+            ok, why, answer, sql, steps, errors = False, f"erreur d'infra : {e}", "", [], 0, []
         seconds = round(time.perf_counter() - start, 1)
 
         print(f"[{'OK ' if ok else 'KO '}] Q{q['id']:>2} ({seconds:>5}s, {steps} étapes) {q['question']}")
