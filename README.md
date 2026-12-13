@@ -5,7 +5,7 @@ Jeux olympiques (1896-2016), en interrogeant en **lecture seule** la couche Gold
 [Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_FinalProject)
 via un **serveur MCP**.
 
-> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent, évaluation.
+> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent, évaluation, API.
 
 ## Architecture (cible)
 
@@ -14,6 +14,16 @@ Question ──> Agent (Ollama) ──MCP──> mcp_server ──read_only─�
                  ^                     list_tables / describe_table / run_query
                  └── FastAPI /ask
 ```
+
+## API
+
+```powershell
+uvicorn api.main:app --reload
+```
+Puis ouvrir <http://localhost:8000/docs> pour tester depuis le navigateur.
+
+- `POST /ask` `{"question": "..."}` → réponse, requêtes SQL, lignes du résultat, nombre d'étapes, durée
+- `GET /health` → état de la base et d'Ollama (503 si l'un est absent)
 
 ## Évaluation
 
