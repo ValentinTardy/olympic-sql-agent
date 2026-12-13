@@ -7,6 +7,8 @@ dependencies = [
     "mcp>=2.3,<3",
     "duckdb>=1.1",
     "sqlglot>=26",
+    "ollama>=0.6",
+    "anyio>=4",
 ]
 
 [project.optional-dependencies]
