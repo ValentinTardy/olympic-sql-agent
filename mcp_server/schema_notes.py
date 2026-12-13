@@ -1,0 +1,27 @@
+"""Notes métier données au LLM avec le schéma, pour éviter les pièges connus."""
+
+TABLE_NOTES = {
+    "FactParticipation": (
+        "Table de faits : une ligne par athlète et par épreuve à des JO. "
+        "Medal vaut 'Gold', 'Silver', 'Bronze' ou NULL (pas de médaille). "
+        "Pas de colonne Event : une médaille par équipe compte une fois par athlète. "
+        "Pour compter les médailles « officielles », utiliser la table athletes "
+        "avec COUNT(DISTINCT (Games, Event, Medal, NOC))."
+    ),
+    "DimAthlete": (
+        "ATTENTION : athlete_id n'est PAS unique (une ligne par âge/taille/poids différent). "
+        "Compter les athlètes avec COUNT(DISTINCT athlete_id). "
+        "Avant une jointure, dédoublonner : SELECT DISTINCT athlete_id, Name, Sex FROM DimAthlete."
+    ),
+    "DimCountry": (
+        "ATTENTION : NOC n'est PAS unique (plusieurs noms d'équipe ou de club par NOC). "
+        "NOC est le code pays à 3 lettres (FRA, USA...). Joindre sur NOC fait des doublons : "
+        "préférer filtrer directement FactParticipation.NOC."
+    ),
+    "DimOlympics": "Une ligne par édition. Games = '2016 Summer', Season = 'Summer' ou 'Winter'.",
+    "DimSport": "Liste des sports (66).",
+    "athletes": (
+        "Table plate (couche Silver) avec toutes les colonnes, dont Event, Year, City, Team. "
+        "Utile quand on a besoin de l'épreuve (Event)."
+    ),
+}

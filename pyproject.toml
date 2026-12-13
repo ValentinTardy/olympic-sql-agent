@@ -1,0 +1,17 @@
+[project]
+name = "olympic-sql-agent"
+version = "0.1.0"
+description = "Agent LLM local qui interroge un lakehouse olympique en SQL, via MCP."
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",
+    "duckdb>=1.1",
+    "sqlglot>=26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "anyio>=4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
