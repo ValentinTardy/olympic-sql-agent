@@ -33,7 +33,10 @@ def grade(question: dict, res, db: ReadOnlyDB) -> tuple[bool, str]:
         return ok, "aucune donnée renvoyée" if ok else "a renvoyé des données"
 
     expected = db.run_query(question["reference_sql"]).rows
-    got = res.last_result["rows"] if res.last_result else None
+    if res.last_result is None:
+        detail = f" (dernière erreur : {res.errors[-1]})" if res.errors else ""
+        return False, f"aucune requête réussie{detail}"
+    got = res.last_result["rows"]
     ok = results_match(got, expected)
     return ok, "résultat identique" if ok else f"attendu {expected[:3]}, obtenu {(got or [])[:3]}"
 
@@ -50,15 +53,15 @@ async def run(ids: list[int] | None) -> dict:
         try:
             res = await ask(q["question"])
             ok, why = grade(q, res, db)
-            answer, sql, steps = res.answer, res.sql, res.steps
+            answer, sql, steps, errors = res.answer, res.sql, res.steps, res.errors
         except Exception as e:  # un crash compte comme un échec, on continue
-            ok, why, answer, sql, steps = False, f"erreur : {e}", "", [], 0
+            ok, why, answer, sql, steps, errors = False, f"erreur : {e}", "", [], 0, []
         seconds = round(time.perf_counter() - start, 1)
 
         print(f"[{'OK ' if ok else 'KO '}] Q{q['id']:>2} ({seconds:>5}s, {steps} étapes) {q['question']}")
         if not ok:
             print(f"        -> {why}")
-        rows.append({**q, "ok": ok, "why": why, "answer": answer, "agent_sql": sql,
+        rows.append({**q, "ok": ok, "why": why, "answer": answer, "agent_sql": sql, "errors": errors,
                      "steps": steps, "seconds": seconds})
 
     by_cat = defaultdict(lambda: [0, 0])

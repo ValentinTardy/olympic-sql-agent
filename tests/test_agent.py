@@ -75,3 +75,21 @@ async def test_limite_d_etapes():
 
     assert res.steps == 3
     assert "Pas de réponse" in res.answer
+
+
+@pytest.mark.anyio
+async def test_relance_si_le_llm_repond_apres_une_erreur():
+    chat = fake_llm(
+        tool_call('SELECT COUNT(*) FROM FactParticipation WHERE Medal = "Gold"'),  # colonne "Gold" inconnue
+        answer("La France a 499 médailles d'or."),                                # réponse inventée
+        tool_call("SELECT COUNT(*) FROM FactParticipation WHERE Medal = 'Gold'"),
+        answer("1 médaille d'or."),
+    )
+    res = await ask("Combien de médailles d'or ?", chat=chat, server=server.mcp)
+
+    assert res.answer == "1 médaille d'or."
+    assert res.last_result["rows"] == [[1]]
+    assert len(res.errors) == 1
+    # Le LLM a reçu le message de relance après sa réponse inventée
+    relance = chat.seen[2]["messages"][-1]
+    assert relance["role"] == "user" and "a échoué" in relance["content"]

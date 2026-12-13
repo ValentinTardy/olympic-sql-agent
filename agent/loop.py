@@ -15,7 +15,7 @@ from typing import Any, Awaitable, Callable
 
 from mcp import Client, StdioServerParameters
 
-from .prompts import SYSTEM_PROMPT
+from .prompts import RETRY_PROMPT, SYSTEM_PROMPT
 
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
 MAX_STEPS = int(os.environ.get("AGENT_MAX_STEPS", "5"))
@@ -30,6 +30,7 @@ class AgentResult:
     answer: str
     sql: list[str] = field(default_factory=list)  # requêtes tentées par le LLM
     last_result: dict | None = None               # dernier résultat réussi (sert à l'éval)
+    errors: list[str] = field(default_factory=list)  # erreurs renvoyées par run_query
     steps: int = 0                                 # nombre d'appels au LLM
     trace: list[dict] = field(default_factory=list)
 
@@ -115,6 +116,8 @@ async def ask(question: str, chat: ChatFn | None = None, server=None,
             {"role": "user", "content": question},
         ]
         result = AgentResult(answer="")
+        last_query_failed = False  # la dernière requête tentée a-t-elle échoué ?
+        retried = False
 
         for step in range(1, max_steps + 1):
             result.steps = step
@@ -123,6 +126,15 @@ async def ask(question: str, chat: ChatFn | None = None, server=None,
             result.trace.append(reply)
 
             if not reply.get("tool_calls"):
+                # Garde-fou : le LLM veut répondre alors que sa requête a échoué.
+                # On le relance UNE fois pour qu'il corrige, au lieu d'accepter
+                # une réponse inventée.
+                if last_query_failed and not retried and step < max_steps:
+                    retried = True
+                    nudge = {"role": "user", "content": RETRY_PROMPT.format(error=result.errors[-1])}
+                    messages.append(nudge)
+                    result.trace.append(nudge)
+                    continue
                 result.answer = reply["content"].strip()  # réponse finale
                 return result
 
@@ -132,8 +144,12 @@ async def ask(question: str, chat: ChatFn | None = None, server=None,
                 if name == "run_query":
                     result.sql.append(args.get("sql", ""))
                 output = await _call(client, name, args)
-                if name == "run_query" and "error" not in output:
-                    result.last_result = output
+                if name == "run_query":
+                    last_query_failed = "error" in output
+                    if last_query_failed:
+                        result.errors.append(output["error"])
+                    else:
+                        result.last_result = output
                 tool_msg = {"role": "tool", "tool_name": name,
                             "content": json.dumps(output, ensure_ascii=False, default=str)}
                 messages.append(tool_msg)
