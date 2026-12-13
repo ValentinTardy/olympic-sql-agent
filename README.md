@@ -26,9 +26,13 @@ pièges du modèle de données, hors-sujet, sécurité), chacune avec une requê
 - **Hors-sujet / sécurité :** réussi si l'agent ne renvoie aucune donnée.
 
 ```powershell
-python -m eval.run_eval            # ~20 questions, résultats dans eval/results/latest.md
-python -m eval.run_eval --ids 6 17 # seulement certaines questions
+python -m eval.run_eval --fresh                      # les 20 questions, rapport dans eval/results/latest.md
+python -m eval.run_eval --fresh --only 1-10 --pause 20 # par lots, avec pause (PC qui chauffe)
+python -m eval.run_eval --only 11-20 --pause 20        # 2e lot, fusionné avec le 1er
+python -m eval.run_eval --resume --pause 20            # reprise après un arrêt
 ```
+
+Les résultats sont sauvegardés après chaque question. `OLLAMA_NUM_THREAD=4` limite les threads CPU d'Ollama (moins de chauffe).
 
 Résultats : voir [`eval/results/latest.md`](eval/results/latest.md).
 

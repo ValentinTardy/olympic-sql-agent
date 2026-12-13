@@ -60,14 +60,69 @@ def grade(question: dict, res, db: ReadOnlyDB) -> tuple[bool, str]:
     return ok, "résultat identique" if ok else f"attendu {expected[:3]}, obtenu {(got or [])[:3]}"
 
 
-async def run(ids: list[int] | None) -> dict:
+def parse_only(spec: str | None) -> set[int] | None:
+    """'1-10' -> {1..10} ; '1-5,12,15' -> {1,2,3,4,5,12,15}."""
+    if not spec:
+        return None
+    ids = set()
+    for part in spec.split(","):
+        a, _, b = part.strip().partition("-")
+        ids.update(range(int(a), int(b or a) + 1))
+    return ids
+
+
+def load_previous() -> dict[int, dict]:
+    path = RESULTS_DIR / "latest.json"
+    if not path.exists():
+        return {}
+    return {q["id"]: q for q in json.loads(path.read_text(encoding="utf-8"))["questions"]}
+
+
+def build_report(results: dict[int, dict], total: int) -> dict:
+    rows = [results[i] for i in sorted(results)]
+    by_cat = defaultdict(lambda: [0, 0])
+    for r in rows:
+        by_cat[r["category"]][0] += r["ok"]
+        by_cat[r["category"]][1] += 1
+    n_ok = sum(r["ok"] for r in rows)
+    return {
+        "model": os.environ.get("OLLAMA_MODEL", MODEL),
+        "date": datetime.now().isoformat(timespec="minutes"),
+        "score": f"{n_ok}/{len(rows)}",
+        "accuracy": round(100 * n_ok / len(rows), 1) if rows else 0,
+        "complete": len(rows) == total,
+        "total": total,
+        "avg_seconds": round(sum(r["seconds"] for r in rows) / len(rows), 1) if rows else 0,
+        "by_category": {c: f"{ok}/{n}" for c, (ok, n) in by_cat.items()},
+        "questions": rows,
+    }
+
+
+def save(report: dict) -> None:
+    RESULTS_DIR.mkdir(exist_ok=True)
+    (RESULTS_DIR / "latest.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    (RESULTS_DIR / "latest.md").write_text(to_markdown(report), encoding="utf-8")
+
+
+async def run(only: set[int] | None = None, pause: float = 0, fresh: bool = False,
+              resume: bool = False) -> dict:
+    """Lance les questions une par une et SAUVEGARDE APRÈS CHAQUE question.
+
+    Si le PC s'arrête en plein milieu, rien n'est perdu : --resume reprend
+    là où on en était. Sans --fresh, les résultats des autres questions sont
+    conservés et fusionnés (pratique pour lancer par lots).
+    """
     questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
-    if ids:
-        questions = [q for q in questions if q["id"] in ids]
+    total = len(questions)
+    results = {} if fresh else load_previous()
+    todo = [q for q in questions
+            if (only is None or q["id"] in only) and not (resume and q["id"] in results)]
     db = ReadOnlyDB(DEFAULT_DB_PATH)
 
-    rows = []
-    for q in questions:
+    for n, q in enumerate(todo):
+        if n and pause:
+            await anyio.sleep(pause)  # laisse le CPU/GPU refroidir entre deux questions
         start = time.perf_counter()
         try:
             res = await ask_with_retry(q["question"])
@@ -80,31 +135,21 @@ async def run(ids: list[int] | None) -> dict:
         print(f"[{'OK ' if ok else 'KO '}] Q{q['id']:>2} ({seconds:>5}s, {steps} étapes) {q['question']}")
         if not ok:
             print(f"        -> {why}")
-        rows.append({**q, "ok": ok, "why": why, "answer": answer, "agent_sql": sql, "errors": errors,
-                     "steps": steps, "seconds": seconds})
+        results[q["id"]] = {**q, "ok": ok, "why": why, "answer": answer, "agent_sql": sql,
+                            "errors": errors, "steps": steps, "seconds": seconds}
+        save(build_report(results, total))
 
-    by_cat = defaultdict(lambda: [0, 0])
-    for r in rows:
-        by_cat[r["category"]][0] += r["ok"]
-        by_cat[r["category"]][1] += 1
-
-    n_ok = sum(r["ok"] for r in rows)
-    return {
-        "model": os.environ.get("OLLAMA_MODEL", MODEL),
-        "date": datetime.now().isoformat(timespec="minutes"),
-        "score": f"{n_ok}/{len(rows)}",
-        "accuracy": round(100 * n_ok / len(rows), 1) if rows else 0,
-        "avg_seconds": round(sum(r["seconds"] for r in rows) / len(rows), 1) if rows else 0,
-        "by_category": {c: f"{ok}/{n}" for c, (ok, n) in by_cat.items()},
-        "questions": rows,
-    }
+    report = build_report(results, total)
+    save(report)
+    return report
 
 
 def to_markdown(report: dict) -> str:
     lines = [
         f"# Résultats de l'évaluation ({report['model']}, {report['date']})",
         "",
-        f"**Taux de bonnes réponses : {report['accuracy']} % ({report['score']})**, "
+        f"**Taux de bonnes réponses : {report['accuracy']} % ({report['score']})**"
+        f"{'' if report.get('complete', True) else ' (run incomplet)'}, "
         f"temps moyen {report['avg_seconds']} s par question.",
         "",
         "| Catégorie | Score |", "|---|---|",
@@ -119,17 +164,19 @@ def to_markdown(report: dict) -> str:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ids", type=int, nargs="*", help="numéros des questions à lancer")
+    parser.add_argument("--only", help="questions à lancer, ex. 1-10 ou 1-5,12")
+    parser.add_argument("--pause", type=float, default=0, help="secondes de pause entre questions")
+    parser.add_argument("--fresh", action="store_true",
+                        help="repart de zéro (à faire quand le prompt ou le modèle change)")
+    parser.add_argument("--resume", action="store_true",
+                        help="saute les questions déjà dans latest.json (reprise après un arrêt)")
     args = parser.parse_args()
 
-    report = anyio.run(run, args.ids)
+    report = anyio.run(run, parse_only(args.only), args.pause, args.fresh, args.resume)
 
-    RESULTS_DIR.mkdir(exist_ok=True)
-    (RESULTS_DIR / "latest.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-    (RESULTS_DIR / "latest.md").write_text(to_markdown(report), encoding="utf-8")
-
-    print(f"\nScore : {report['score']} ({report['accuracy']} %), par catégorie : {report['by_category']}")
+    status = "" if report["complete"] else f" — incomplet, {len(report['questions'])}/{report['total']} questions"
+    print(f"\nScore : {report['score']} ({report['accuracy']} %){status}")
+    print(f"Par catégorie : {report['by_category']}")
     print(f"Rapport : {RESULTS_DIR / 'latest.md'}")
 
 
