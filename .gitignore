@@ -5,3 +5,4 @@ venv/
 data/*.duckdb
 data/*.wal
 .env
+*.egg-info/
