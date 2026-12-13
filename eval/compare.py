@@ -9,6 +9,10 @@ Règles (volontairement un peu tolérantes) :
 - l'agent peut renvoyer des colonnes en plus (ex. le nom ET le code du pays) ;
 - les nombres sont arrondis à 1 décimale, les textes comparés sans casse ni espaces ;
 - il faut le même nombre de lignes.
+
+Conséquence pour écrire une référence : pour une question « quel X... ? », la référence
+ne renvoie QUE X. Le compte qui sert au tri n'est pas demandé, et il peut varier selon la
+définition choisie (ex. « participation » = ligne, athlète distinct...).
 """
 
 from collections import Counter
