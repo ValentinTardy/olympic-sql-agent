@@ -36,6 +36,14 @@ class AgentResult:
     trace: list[dict] = field(default_factory=list)
 
 
+def _ollama_options() -> dict:
+    options = {"temperature": 0}  # réponses reproductibles pour l'éval
+    # Moins de threads CPU = moins de chauffe (mais plus lent). Ex. OLLAMA_NUM_THREAD=4
+    if threads := os.environ.get("OLLAMA_NUM_THREAD"):
+        options["num_thread"] = int(threads)
+    return options
+
+
 def ollama_chat(model: str = MODEL) -> ChatFn:
     import ollama  # import ici : les tests n'ont pas besoin d'Ollama
 
@@ -44,7 +52,7 @@ def ollama_chat(model: str = MODEL) -> ChatFn:
     async def chat(messages: list[dict], tools: list[dict]) -> dict:
         resp = await client.chat(
             model=model, messages=messages, tools=tools,
-            options={"temperature": 0},  # réponses reproductibles pour l'éval
+            options=_ollama_options(),
         )
         msg = resp.message
         return {
