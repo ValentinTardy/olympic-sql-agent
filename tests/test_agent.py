@@ -93,3 +93,17 @@ async def test_relance_si_le_llm_repond_apres_une_erreur():
     # Le LLM a reçu le message de relance après sa réponse inventée
     relance = chat.seen[2]["messages"][-1]
     assert relance["role"] == "user" and "a échoué" in relance["content"]
+
+
+@pytest.mark.anyio
+async def test_pas_de_reponse_inventee_si_echec_persistant():
+    chat = fake_llm(
+        tool_call("SELECT Season FROM FactParticipation"),  # colonne inexistante
+        answer("Réponse inventée."),
+        tool_call("SELECT Year FROM FactParticipation"),     # encore faux
+        answer("Autre réponse inventée."),
+    )
+    res = await ask("Question ?", chat=chat, server=server.mcp)
+
+    assert res.answer.startswith("Je n'ai pas réussi")
+    assert res.last_result is None and len(res.errors) == 2

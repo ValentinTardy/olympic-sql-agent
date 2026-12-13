@@ -3,6 +3,8 @@
 TABLE_NOTES = {
     "FactParticipation": (
         "Table de faits : une ligne par athlète et par épreuve à des JO. "
+        "Colonnes UNIQUEMENT : athlete_id, Sport, NOC, Games, Medal. Elle n'a PAS Season, Year, "
+        "City, Event ni Team : filtrer la saison avec Games LIKE '%Winter', ou passer par athletes. "
         "Medal vaut 'Gold', 'Silver', 'Bronze' ou NULL (pas de médaille). "
         "Pas de colonne Event : une médaille par équipe compte une fois par athlète. "
         "Pour compter les médailles « officielles », utiliser la table athletes "
@@ -25,7 +27,8 @@ TABLE_NOTES = {
     ),
     "DimSport": "Liste des sports (66).",
     "athletes": (
-        "Table plate (couche Silver) avec toutes les colonnes, dont Event, Year, City, Team. "
+        "Table plate (couche Silver) avec toutes les colonnes, dont Event, Year, Season, City, Team. "
+        "L'identifiant athlète s'y appelle ID (PAS athlete_id). Medal NULL = pas de médaille. "
         "Utile quand on a besoin de l'épreuve (Event)."
     ),
 }

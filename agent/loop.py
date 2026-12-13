@@ -19,6 +19,7 @@ from .prompts import RETRY_PROMPT, SYSTEM_PROMPT
 
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b")
 MAX_STEPS = int(os.environ.get("AGENT_MAX_STEPS", "5"))
+FAILED_ANSWER = "Je n'ai pas réussi à obtenir un résultat fiable pour cette question."
 
 # Une fonction « chat » : (messages, tools) -> message de réponse du LLM.
 # En prod c'est Ollama ; dans les tests on la remplace par un faux LLM.
@@ -135,7 +136,12 @@ async def ask(question: str, chat: ChatFn | None = None, server=None,
                     messages.append(nudge)
                     result.trace.append(nudge)
                     continue
-                result.answer = reply["content"].strip()  # réponse finale
+                if last_query_failed:
+                    # Toujours en échec après la relance : on refuse de renvoyer
+                    # une réponse que le LLM aurait pu inventer.
+                    result.answer = FAILED_ANSWER
+                else:
+                    result.answer = reply["content"].strip()  # réponse finale
                 return result
 
             for call in reply["tool_calls"]:
