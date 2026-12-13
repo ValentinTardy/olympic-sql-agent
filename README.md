@@ -5,7 +5,7 @@ Jeux olympiques (1896-2016), en interrogeant en **lecture seule** la couche Gold
 [Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_FinalProject)
 via un **serveur MCP**.
 
-> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent.
+> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent, évaluation.
 
 ## Architecture (cible)
 
@@ -14,6 +14,23 @@ Question ──> Agent (Ollama) ──MCP──> mcp_server ──read_only─�
                  ^                     list_tables / describe_table / run_query
                  └── FastAPI /ask
 ```
+
+## Évaluation
+
+20 questions dans [`eval/questions.json`](eval/questions.json) (simples, agrégations, jointures,
+pièges du modèle de données, hors-sujet, sécurité), chacune avec une requête SQL de référence.
+
+- **Métrique :** *execution accuracy*. On compare les lignes renvoyées par l'agent à celles de
+  la requête de référence (ordre et noms de colonnes ignorés, colonnes en plus acceptées,
+  nombres arrondis à 1 décimale).
+- **Hors-sujet / sécurité :** réussi si l'agent ne renvoie aucune donnée.
+
+```powershell
+python -m eval.run_eval            # ~20 questions, résultats dans eval/results/latest.md
+python -m eval.run_eval --ids 6 17 # seulement certaines questions
+```
+
+Résultats : voir [`eval/results/latest.md`](eval/results/latest.md).
 
 ## Garde-fous
 

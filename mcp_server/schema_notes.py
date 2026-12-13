@@ -18,7 +18,11 @@ TABLE_NOTES = {
         "NOC est le code pays à 3 lettres (FRA, USA...). Joindre sur NOC fait des doublons : "
         "préférer filtrer directement FactParticipation.NOC."
     ),
-    "DimOlympics": "Une ligne par édition. Games = '2016 Summer', Season = 'Summer' ou 'Winter'.",
+    "DimOlympics": (
+        "Games = '2016 Summer', Season = 'Summer' ou 'Winter'. ATTENTION : '1956 Summer' a 2 lignes "
+        "(Melbourne et Stockholm). Compter les éditions avec COUNT(DISTINCT Games). Pour joindre, "
+        "utiliser (SELECT DISTINCT Games, Year, Season FROM DimOlympics)."
+    ),
     "DimSport": "Liste des sports (66).",
     "athletes": (
         "Table plate (couche Silver) avec toutes les colonnes, dont Event, Year, City, Team. "
