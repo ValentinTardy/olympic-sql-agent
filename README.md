@@ -5,7 +5,7 @@ Jeux olympiques (1896-2016), en interrogeant en **lecture seule** la couche Gold
 [Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_FinalProject)
 via un **serveur MCP**.
 
-> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent, évaluation, API.
+> Projet en cours. Étapes faites : serveur MCP + garde-fous, boucle agent, évaluation, API, Docker.
 
 ## Architecture (cible)
 
@@ -14,6 +14,24 @@ Question ──> Agent (Ollama) ──MCP──> mcp_server ──read_only─�
                  ^                     list_tables / describe_table / run_query
                  └── FastAPI /ask
 ```
+
+## Docker
+
+Prérequis Windows : [Docker Desktop](https://www.docker.com/products/docker-desktop/) (backend WSL2).
+Copier d'abord `olympics.duckdb` dans `data/` (monté en lecture seule dans le conteneur).
+
+```powershell
+docker compose up -d --build     # Ollama + téléchargement du modèle + API
+docker compose ps                # attendre que api soit "healthy"
+```
+Puis <http://localhost:8000/docs>. Le premier lancement télécharge le modèle (4,7 Go) dans un volume.
+
+| Situation | Commande |
+|---|---|
+| GPU NVIDIA | `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build` |
+| Réutiliser l'Ollama déjà installé sur l'hôte | `$env:OLLAMA_HOST="http://host.docker.internal:11434"; docker compose up -d --build --no-deps api` |
+
+Sans GPU, Ollama tourne sur le CPU dans le conteneur (plus lent).
 
 ## API
 

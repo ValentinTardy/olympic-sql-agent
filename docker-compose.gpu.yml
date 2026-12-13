@@ -1,0 +1,11 @@
+# Surcouche optionnelle pour utiliser un GPU NVIDIA dans le conteneur Ollama.
+# Windows : Docker Desktop (backend WSL2) + pilote NVIDIA récent suffisent.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
