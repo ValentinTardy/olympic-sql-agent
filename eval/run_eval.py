@@ -19,6 +19,7 @@ from agent.loop import MODEL, ask
 from mcp_server.db import DEFAULT_DB_PATH, ReadOnlyDB
 
 from .compare import results_match
+from .grounding import ungrounded_numbers
 
 HERE = Path(__file__).parent
 QUESTIONS = HERE / "questions.json"
@@ -94,6 +95,7 @@ def build_report(results: dict[int, dict], total: int) -> dict:
         "total": total,
         "avg_seconds": round(sum(r["seconds"] for r in rows) / len(rows), 1) if rows else 0,
         "by_category": {c: f"{ok}/{n}" for c, (ok, n) in by_cat.items()},
+        "answers_with_ungrounded_numbers": sum(bool(r.get("ungrounded_numbers")) for r in rows),
         "questions": rows,
     }
 
@@ -128,15 +130,21 @@ async def run(only: set[int] | None = None, pause: float = 0, fresh: bool = Fals
             res = await ask_with_retry(q["question"])
             ok, why = grade(q, res, db)
             answer, sql, steps, errors = res.answer, res.sql, res.steps, res.errors
+            rows = res.last_result["rows"] if res.last_result else None
         except Exception as e:  # un crash compte comme un échec, on continue
             ok, why, answer, sql, steps, errors = False, f"erreur d'infra : {e}", "", [], 0, []
+            rows = None
+        invented = ungrounded_numbers(answer, q["question"], rows)
         seconds = round(time.perf_counter() - start, 1)
 
         print(f"[{'OK ' if ok else 'KO '}] Q{q['id']:>2} ({seconds:>5}s, {steps} étapes) {q['question']}")
         if not ok:
             print(f"        -> {why}")
+        if invented:
+            print(f"        (chiffres non fondés dans la phrase : {invented})")
         results[q["id"]] = {**q, "ok": ok, "why": why, "answer": answer, "agent_sql": sql,
-                            "errors": errors, "steps": steps, "seconds": seconds}
+                            "errors": errors, "result_rows": (rows or [])[:20], "ungrounded_numbers": invented,
+                            "steps": steps, "seconds": seconds}
         save(build_report(results, total))
 
     report = build_report(results, total)
@@ -151,6 +159,9 @@ def to_markdown(report: dict) -> str:
         f"**Taux de bonnes réponses : {report['accuracy']} % ({report['score']})**"
         f"{'' if report.get('complete', True) else ' (run incomplet)'}, "
         f"temps moyen {report['avg_seconds']} s par question.",
+        "",
+        f"Réponses contenant un chiffre absent du résultat SQL : "
+        f"{report.get('answers_with_ungrounded_numbers', 'n/a')}.",
         "",
         "| Catégorie | Score |", "|---|---|",
         *[f"| {c} | {s} |" for c, s in report["by_category"].items()],
@@ -177,6 +188,7 @@ def main():
     status = "" if report["complete"] else f" — incomplet, {len(report['questions'])}/{report['total']} questions"
     print(f"\nScore : {report['score']} ({report['accuracy']} %){status}")
     print(f"Par catégorie : {report['by_category']}")
+    print(f"Réponses avec un chiffre non fondé : {report['answers_with_ungrounded_numbers']}")
     print(f"Rapport : {RESULTS_DIR / 'latest.md'}")
 
 

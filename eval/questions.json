@@ -31,7 +31,7 @@
    "reference_sql": "SELECT Name, COUNT(*) FROM athletes WHERE Medal = 'Gold' GROUP BY ID, Name ORDER BY 2 DESC LIMIT 1"},
   {"id": 16, "category": "jointure", "question": "En quelle année la France (FRA) a-t-elle remporté le plus de médailles aux Jeux d'été (une par athlète) ?",
    "reference_sql": "SELECT o.Year FROM FactParticipation f JOIN (SELECT DISTINCT Games, Year, Season FROM DimOlympics) o ON f.Games = o.Games WHERE f.NOC = 'FRA' AND o.Season = 'Summer' AND f.Medal IS NOT NULL GROUP BY o.Year ORDER BY COUNT(*) DESC LIMIT 1"},
-  {"id": 17, "category": "piège", "question": "Combien de médailles d'or les États-Unis (USA) ont-ils gagnées, en comptant une seule médaille par épreuve pour les sports d'équipe ?",
+  {"id": 17, "category": "piège", "question": "Combien de médailles d'or les États-Unis (USA) ont-ils gagnées, toutes épreuves confondues, une médaille gagnée en équipe comptant pour une seule ?",
    "reference_sql": "SELECT COUNT(*) FROM (SELECT DISTINCT Games, Event FROM athletes WHERE NOC = 'USA' AND Medal = 'Gold')"},
   {"id": 18, "category": "piège", "question": "Combien d'épreuves différentes de natation (Swimming) existent dans la base ?",
    "reference_sql": "SELECT COUNT(DISTINCT Event) FROM athletes WHERE Sport = 'Swimming'"},
