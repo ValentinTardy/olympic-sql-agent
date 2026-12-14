@@ -15,10 +15,9 @@ contre 14/20 pour la première version. Aucune API payante : tout tourne sur un 
 
 ```text
 > python -m agent "Quels sont les 3 pays avec le plus de médailles d'or ?" -v
-[SQL 1] SELECT NOC, COUNT(*) AS GoldMedals FROM FactParticipation WHERE Medal = 'Gold'
-        GROUP BY NOC ORDER BY GoldMedals DESC LIMIT 3
+[SQL 1] SELECT NOC, COUNT(*) AS GoldMedals FROM FactParticipation WHERE Medal = 'Gold' GROUP BY NOC ORDER BY GoldMedals DESC LIMIT 3;
 [2 étape(s)]
-Les 3 pays avec le plus de médailles d'or sont les USA (2638), l'URSS (URS, 1082) et l'Allemagne (GER, 745).
+Les trois pays avec le plus de médailles d'or sont les États-Unis (USA) avec 2638 médailles, la Russie (URS) avec 1082 médailles, et l'Allemagne (GER) avec 745 médailles.
 ```
 
 ## Architecture
@@ -115,8 +114,8 @@ En construisant l'éval, j'ai trouvé 4 pièges dans la couche Gold. Ils sont d�
   les participations d'hiver) et Q17 (médailles d'or « une par épreuve »).
 - **Petit modèle local :** `qwen2.5:7b` est sensible à la formulation. Comptez 30 à 60 s par question
   sur un PC portable. Un plus gros modèle ferait mieux, mais au détriment du « 100 % local et gratuit ».
-- **L'éval note le chiffre, pas la phrase.** L'agent a par exemple traduit URS par « Russie » alors que
-  c'est l'URSS. Évaluer la phrase demanderait un second LLM comme juge.
+- **L'éval note le chiffre, pas la phrase.** Dans l'exemple ci-dessus, l'agent traduit URS par « Russie »
+  alors que c'est l'URSS : le chiffre est juste, la phrase non. Évaluer la phrase demanderait un second LLM comme juge.
 - **20 questions, c'est peu**, et j'ai écrit les questions et la référence moi-même. Le prompt a été
   amélioré en regardant ces mêmes questions : un jeu de questions *hold-out* jamais vues serait plus rigoureux.
 - **Données s'arrêtant en 2016**, telles que livrées par le lakehouse.
