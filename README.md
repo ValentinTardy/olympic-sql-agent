@@ -43,8 +43,8 @@ Les trois pays avec le plus de médailles d'or sont les États-Unis (USA) avec 2
 | `mcp_server/` | Serveur MCP : outils, garde-fous SQL, notes sur les tables |
 | `agent/` | Boucle agent (Ollama + client MCP), prompt, CLI |
 | `api/` | FastAPI : `POST /ask`, `GET /health` |
-| `eval/` | 20 questions + SQL de référence, comparateur, script d'éval |
-| `tests/` | 42 tests Pytest, sans Ollama (faux LLM) |
+| `eval/` | 20 questions + SQL de référence, comparateur, contrôle des chiffres inventés, script d'éval |
+| `tests/` | 46 tests Pytest, sans Ollama (faux LLM) |
 
 ## Résultats de l'évaluation
 
@@ -110,12 +110,21 @@ En construisant l'éval, j'ai trouvé 4 pièges dans la couche Gold. Ils sont d�
 
 ## Limites (honnêtement)
 
-- **2 échecs restants en v3 :** Q14 (le filtre `Medal IS NOT NULL` est oublié, l'agent compte toutes
-  les participations d'hiver) et Q17 (médailles d'or « une par épreuve »).
+- **2 échecs restants en v3.** Q14 : le filtre `Medal IS NOT NULL` est oublié, l'agent compte toutes les
+  participations d'hiver (48 564 au lieu de 5 695). C'est une vraie erreur du modèle, que j'ai choisi de
+  ne pas « patcher » dans le prompt pour ne pas sur-apprendre le test. Q17 : la question était ambiguë
+  (« une médaille par épreuve pour les sports d'équipe » a été compris comme « seulement les sports
+  d'équipe »). Je l'ai reformulée **après** la v3, et le 18/20 a été mesuré avec l'ancienne formulation.
+- **Le modèle ajoute parfois des chiffres inventés dans sa phrase,** même quand son SQL est juste.
+  En v3, c'est arrivé 2 fois sur 20 (« l'athlétisme, avec plus de 10 000 participations », alors que la
+  requête ne renvoyait que le nom du sport). Un contrôle automatique repère désormais ces chiffres non
+  fondés à chaque run ([`grounding.py`](eval/grounding.py)). L'étape suivante serait de les signaler
+  dans la réponse de l'API.
 - **Petit modèle local :** `qwen2.5:7b` est sensible à la formulation. Comptez 30 à 60 s par question
   sur un PC portable. Un plus gros modèle ferait mieux, mais au détriment du « 100 % local et gratuit ».
-- **L'éval note le chiffre, pas la phrase.** Dans l'exemple ci-dessus, l'agent traduit URS par « Russie »
-  alors que c'est l'URSS : le chiffre est juste, la phrase non. Évaluer la phrase demanderait un second LLM comme juge.
+- **L'éval note le résultat SQL, pas le sens de la phrase.** Dans l'exemple ci-dessus, l'agent traduit
+  URS par « Russie » alors que c'est l'URSS : le chiffre est juste, la phrase non. Juger le sens
+  demanderait un second LLM comme juge. Évaluer la phrase demanderait un second LLM comme juge.
 - **20 questions, c'est peu**, et j'ai écrit les questions et la référence moi-même. Le prompt a été
   amélioré en regardant ces mêmes questions : un jeu de questions *hold-out* jamais vues serait plus rigoureux.
 - **Données s'arrêtant en 2016**, telles que livrées par le lakehouse.
@@ -150,7 +159,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 copy ..\Data_Lakehouse_FinalProject\data\olympics.duckdb data\
 
-pytest                                         # 42 tests, ni Ollama ni la vraie base requis
+pytest                                         # 46 tests, ni Ollama ni la vraie base requis
 python -m agent "Quel athlète a gagné le plus de médailles d'or ?" -v
 uvicorn api.main:app --reload                  # API sur http://localhost:8000/docs
 ```
