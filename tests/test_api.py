@@ -43,6 +43,16 @@ def test_agent_en_panne_renvoie_503(client, monkeypatch):
 
     r = client.post("/ask", json={"question": "Combien d'éditions ?"})
     assert r.status_code == 503
+    assert "ConnectionError: Ollama ne répond pas" in r.json()["detail"]
+
+
+def test_erreur_emballee_deballee(client, monkeypatch):
+    async def broken_ask(question):
+        raise ExceptionGroup("unhandled errors in a TaskGroup", [FileNotFoundError("olympics.duckdb")])
+    monkeypatch.setattr(main.loop, "ask", broken_ask)
+
+    r = client.post("/ask", json={"question": "Combien d'éditions ?"})
+    assert r.json()["detail"] == "Agent indisponible : FileNotFoundError: olympics.duckdb"
 
 
 def test_health_signale_ollama_absent(client, monkeypatch, db_path):

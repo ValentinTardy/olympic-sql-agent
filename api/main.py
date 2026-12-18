@@ -6,6 +6,7 @@ Puis ouvrir http://localhost:8000/docs (documentation Swagger générée automat
 """
 
 import asyncio
+import logging
 import os
 import time
 
@@ -22,6 +23,16 @@ app = FastAPI(
                 "Un LLM local interroge le lakehouse en lecture seule via MCP.",
     version="0.1.0",
 )
+
+log = logging.getLogger("uvicorn.error")
+
+
+def root_error(e: BaseException) -> str:
+    """Les erreurs asyncio arrivent emballées dans des ExceptionGroup : on déballe."""
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return f"{type(e).__name__}: {e}"
+
 
 # Ollama traite une requête à la fois sur un PC : on fait la queue
 # plutôt que de surcharger le modèle avec des appels simultanés.
@@ -50,7 +61,8 @@ async def ask(req: AskRequest) -> AskResponse:
             res = await loop.ask(req.question)
         except Exception as e:
             # 503 : le service dont on dépend (Ollama, serveur MCP) ne répond pas.
-            raise HTTPException(status_code=503, detail=f"Agent indisponible : {type(e).__name__}")
+            log.exception("Erreur de l'agent")  # trace complète dans le terminal d'uvicorn
+            raise HTTPException(status_code=503, detail=f"Agent indisponible : {root_error(e)}")
     data = res.last_result or {}
     return AskResponse(
         answer=res.answer,
