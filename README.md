@@ -43,7 +43,7 @@ Les trois pays avec le plus de médailles d'or sont les États-Unis (USA) avec 2
 | `agent/` | Boucle agent (Ollama + client MCP), prompt, CLI |
 | `api/` | FastAPI : `POST /ask`, `GET /health` |
 | `eval/` | 20 questions + SQL de référence, comparateur, contrôle des chiffres inventés, script d'éval |
-| `tests/` | 46 tests Pytest, sans Ollama (faux LLM) |
+| `tests/` | 47 tests Pytest, sans Ollama (faux LLM) |
 
 ## Résultats de l'évaluation
 
@@ -123,7 +123,7 @@ En construisant l'éval, j'ai trouvé 4 pièges dans la couche Gold. Ils sont d�
   sur un PC portable. Un plus gros modèle ferait mieux, mais au détriment du « 100 % local et gratuit ».
 - **L'éval note le résultat SQL, pas le sens de la phrase.** Dans l'exemple ci-dessus, l'agent traduit
   URS par « Russie » alors que c'est l'URSS : le chiffre est juste, la phrase non. Juger le sens
-  demanderait un second LLM comme juge. Évaluer la phrase demanderait un second LLM comme juge.
+  demanderait un second LLM comme juge.
 - **20 questions, c'est peu**, et j'ai écrit les questions et la référence moi-même. Le prompt a été
   amélioré en regardant ces mêmes questions : un jeu de questions *hold-out* jamais vues serait plus rigoureux.
 - **Données s'arrêtant en 2016**, telles que livrées par le lakehouse.
@@ -158,7 +158,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 copy ..\Data_Lakehouse_FinalProject\data\olympics.duckdb data\
 
-pytest                                         # 46 tests, ni Ollama ni la vraie base requis
+pytest                                         # 47 tests, ni Ollama ni la vraie base requis
 python -m agent "Quel athlète a gagné le plus de médailles d'or ?" -v
 uvicorn api.main:app --reload                  # API sur http://localhost:8000/docs
 ```
