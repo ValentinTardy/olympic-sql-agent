@@ -2,8 +2,9 @@
 
 Agent LLM **100 % local** qui répond en français à des questions sur les Jeux olympiques
 (1896-2016) en écrivant et en exécutant du SQL, **en lecture seule**, sur la couche Gold de
-mon projet [Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_FinalProject)
-(DuckDB, modèle en étoile, 270 000 participations).
+[Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_FinalProject)
+(DuckDB, modèle en étoile, 270 000 participations), un projet de groupe réalisé avec Ali Mahha.
+L'agent est un projet personnel, réalisé seul.
 
 **Stack :** Python · Ollama (`qwen2.5:7b`) · MCP · DuckDB · sqlglot · FastAPI · Docker Compose · Pytest
 
@@ -187,4 +188,5 @@ Les résultats sont sauvegardés après chaque question.
 
 ## Auteur
 
-Valentin Tardy, élève ingénieur ISIMA (filière SIAD).
+Valentin Tardy, élève ingénieur ISIMA (filière SIAD). Agent réalisé seul ; le lakehouse
+sous-jacent est un projet de groupe avec Ali Mahha.
