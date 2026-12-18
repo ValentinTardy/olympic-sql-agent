@@ -10,8 +10,7 @@ mon projet [Olympic Data Lakehouse](https://github.com/alimahha/Data_Lakehouse_F
 **Résultat :** **18/20 (90 %)** de bonnes réponses sur un jeu d'évaluation fait main,
 contre 14/20 pour la première version. Aucune API payante : tout tourne sur un PC portable.
 
-<!-- Capture de démo : ajouter docs/demo.png puis décommenter la ligne suivante -->
-<!-- ![Démo](docs/demo.png) -->
+![Démo : POST /ask dans Swagger, réponse avec le SQL exécuté et les lignes du résultat](docs/demo.png)
 
 ```text
 > python -m agent "Quels sont les 3 pays avec le plus de médailles d'or ?" -v
